@@ -1,5 +1,5 @@
 require "puppetlabs_spec_helper/rake_tasks"
-require "puppet-strings/tasks"
+require "puppet-strings/tasks" unless ENV["SKIP_DOCS_GEMS"] == "1"
 require "puppet_blacksmith/rake_tasks"
 require "fileutils"
 require "json"
@@ -77,7 +77,13 @@ end
 namespace :security do
   desc "Check dependencies for known vulnerabilities"
   task :bundle_audit do
-    sh "bundle exec bundle-audit check --update"
+    audit = %w[bundle exec bundle-audit check --update]
+    # The Minitar advisory applies only to Windows, and the patched gem
+    # requires Ruby 3.1. Remove this exception when dropping Puppet 7/Ruby 2.7.
+    if Gem::Version.new(RUBY_VERSION) < Gem::Version.new("3.1") && File::ALT_SEPARATOR.nil?
+      audit += %w[--ignore GHSA-r6vf-943r-2wvw]
+    end
+    sh(*audit)
   end
 end
 
@@ -192,15 +198,16 @@ end
 
 namespace :ci do
   desc "Run CI build checks"
-  task build: [
-    :validate,
-    :lint,
-    :spec,
-    "docs:check",
+  checks = [:validate, :lint, :spec]
+  # The Ruby 3.2 build checks the README with patched YARD. Remove this guard
+  # and load Puppet Strings unconditionally when dropping Puppet 7/Ruby 2.7.
+  checks << "docs:check" unless ENV["SKIP_DOCS_GEMS"] == "1"
+  checks += [
     "security:bundle_audit",
     "module:install_check",
     "generated_manifest:check"
   ]
+  task build: checks
 
   desc "Run Litmus acceptance checks"
   task :acceptance do
