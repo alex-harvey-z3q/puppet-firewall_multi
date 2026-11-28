@@ -13,13 +13,17 @@ group :tests do
   gem "rspec-puppet-utils", :require => false
   gem "metadata-json-lint", :require => false
   gem "puppet-blacksmith",  :require => false
-  gem "puppet-strings", ">= 4.1.3", :require => false
+  # Ruby 2.7 can only resolve Puppet Strings with a vulnerable YARD.
+  # Remove the guard when dropping Puppet 7/Ruby 2.7 support.
+  gem "puppet-strings", ">= 4.1.3", :require => false unless ENV["SKIP_DOCS_GEMS"] == "1"
   gem "CFPropertyList",  :require => false
   gem "rubocop-rspec",   :require => false
   gem "rubocop",         :require => false
 end
 
-if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.1.0")
+# Omit Litmus from build resolution until its Bolt dependencies allow
+# patched Minitar and YARD. Bundler's `without` setting only skips installation.
+if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.1.0") && ENV["SKIP_ACCEPTANCE_GEMS"] != "1"
   group :acceptance do
     gem "puppet_litmus", "~> 2.0", :require => false
     gem "serverspec", :require => false

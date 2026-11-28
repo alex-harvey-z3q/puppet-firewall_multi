@@ -14,6 +14,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Puppet Strings on Ruby 2.7 pins a vulnerable YARD release. Run the
+      # README check on Ruby 3.2, which can use a patched YARD. Remove this
+      # flag and its Gemfile/Rakefile guards when dropping Puppet 7/Ruby 2.7.
+      SKIP_DOCS_GEMS: ${{ matrix.ruby == '2.7' && '1' || '0' }}
+      # `bundle config without acceptance` skips installing the acceptance
+      # gems, but Bundler still uses their version constraints to resolve
+      # Gemfile.lock. Omit the group from the build Gemfile so the build can
+      # resolve patched Minitar and YARD. The acceptance job still installs
+      # Litmus. Keep this split until Litmus and Bolt allow patched versions.
+      SKIP_ACCEPTANCE_GEMS: "1"
 
     strategy:
       matrix:
@@ -37,7 +48,6 @@ jobs:
         env:
           PUPPET_GEM_VERSION: ${{ matrix.puppet }}
         run: |
-          bundle config set --local without acceptance
           rm -f Gemfile.lock
           bundle install
 
